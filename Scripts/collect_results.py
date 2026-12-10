@@ -15,6 +15,12 @@ A run submitted with --n_seeds N writes outputs/seed_1/ .. outputs/seed_N/ inste
 of a single outputs/boltz_results_jobs/. This script writes one row per pair per seed, 
 with the seed in a SEED column. The spread across seeds is the noise floor.
 
+Boltz writes one structure per diffusion sample, named <pair>_model_<rank> and ranked
+best-first by confidence, so model_0 is the highest-confidence sample rather than the
+first one drawn. Only model_0 is read into the table. An N_MODELS column records how
+many models the pair actually produced, so a run made with --diffusion_samples > 1 is
+visible here instead of silently collapsing to its best model.
+
 Example:
     python Scripts/collect_results.py --experiment <experiment>
 """
@@ -132,9 +138,19 @@ for seed, run_dir in runs:
         else:
             protein_id, ligand_id = pair_id, ""
 
+        # How many models this pair produced. Boltz names them <pair>_model_<rank>,
+        # ranked best-first by confidence_score (boltz 2.2.1, data/write/writer.py
+        # lines 74-76 and 159). The CLI only writes mmcif or pdb (main.py line 1059),
+        # so those two suffixes cover every case it can produce. The glob is anchored
+        # at the start of the file name, so the pae_/pde_/plddt_ files, which also
+        # carry a _model_<rank> suffix, are not counted.
+        model_files = [p for p in pair_dir.glob(f"{pair_id}_model_*")
+                       if p.suffix in (".cif", ".pdb")]
+
         row = {"PROTEIN_ID": protein_id, "LIGAND_ID": ligand_id, "PAIR_ID": pair_id}
         if seed is not None:
             row["SEED"] = seed
+        row["N_MODELS"] = len(model_files)
 
         # 4a. Affinity. The file is missing when the run used --no_affinity, which is fine.
         affinity_file = pair_dir / f"affinity_{pair_id}.json"
@@ -215,6 +231,19 @@ if "SEED" in results.columns:
             print(f"  {pair_id}: {n} seed(s)")
 else:
     print(f"Wrote {len(results)} rows to {results_file}")
+# Only model_0 reaches the table, so a run with several models per pair is reported
+# rather than left to be inferred from the N_MODELS column by whoever reads the file.
+n_multi = int((results["N_MODELS"] > 1).sum())
+if n_multi:
+    print(f"Note: {n_multi} row(s) come from a pair with more than one model "
+          "(--diffusion_samples > 1). Only the best-ranked model is in the table; "
+          "the rest are on disk. See the N_MODELS column.")
+
+# N_MODELS of 0 means no structure file at all, which is a pair that did not finish.
+n_no_model = int((results["N_MODELS"] == 0).sum())
+if n_no_model:
+    print(f"WARNING: {n_no_model} row(s) have no structure file: these predictions did not finish")
+
 if n_no_affinity:
     print(f"Note: {n_no_affinity} pair(s) had no affinity file (expected if the run used --no_affinity)")
 if n_no_confidence:

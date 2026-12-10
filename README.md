@@ -106,6 +106,12 @@ ligand's stereochemistry - see the note below; costs about 2.2x the sampling tim
 step under N seeds - see below), `--override` (redo pairs that already have
 output), `--time 1-00:00:00` (Slurm time limit).
 
+With `--diffusion_samples N`, Boltz writes N poses per job, named `_model_0` to
+`_model_<N-1>` and ranked best-first by confidence, so `_model_0` is the
+highest-confidence pose rather than the first one drawn. `results.csv` reports
+`_model_0` only, and records how many poses there were in an `N_MODELS` column.
+The others stay in the output folder.
+
 The Slurm partition, resources and notification address are set at the top of
 `Scripts/submit_boltz.sh` and will need changing for different clusters. Scripts may
 need `chmod +x Scripts/*.sh` once to run.
@@ -117,16 +123,11 @@ writing `outputs/seed_1/` to `outputs/seed_N/`. `results.csv` then gains a `SEED
 column and holds one row per pair per seed. It costs N times the sampling time.
 The default is a single run with no seed, which is what Boltz does on its own.
 
-Boltz passes no seed by default, so a single run is not reproducible, and there
-is no way to tell a difference between two inputs from the variation between two
-runs of the same input. Comparing predictions is the usual reason to want this.
-
 This is not the same as `--diffusion_samples N`. Each job is featurised once per
 run, so diffusion samples within one run share that featurisation and differ only
 in the diffusion noise; a seed also changes the random rotation applied to the
-reference conformers before they reach the model. The spread across seeds is
-therefore the wider of the two. Neither is a substitute for comparing against an
-experimental structure.
+reference conformers before they reach the model, and the spread across seeds is
+therefore the wider of the two.
 
 ### Experiments in subfolders
 

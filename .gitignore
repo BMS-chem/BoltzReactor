@@ -26,3 +26,7 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 CLAUDE.md
+
+# A copy of the Boltz source taken from the build NEMO actually runs,
+# kept for reading only. Machine-specific, like the caches above.
+boltz_source/
